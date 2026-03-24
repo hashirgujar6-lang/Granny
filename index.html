@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ur">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>براؤزر گرینی گیم</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #111;
+            font-family: 'Courier New', Courier, monospace;
+            color: white;
+            user-select: none;
+        }
+
+        /* گیم کی ونڈو */
+        #game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            background: #1a1510; /* پرانا لکڑی کا گھر */
+            border: 5px solid #4a0000;
+            margin: 20px auto;
+            overflow: hidden;
+        }
+
+        /* پلیئر */
+        #player {
+            width: 30px;
+            height: 30px;
+            background: #0080ff;
+            border-radius: 50%;
+            position: absolute;
+            top: 500px;
+            left: 380px;
+            transition: 0.1s linear;
+            box-shadow: 0 0 10px #0080ff;
+        }
+
+        /* گرینی */
+        #granny {
+            width: 35px;
+            height: 35px;
+            background: #ff0000;
+            border-radius: 50%;
+            position: absolute;
+            top: 100px;
+            left: 380px;
+            box-shadow: 0 0 15px #ff0000;
+        }
+
+        /* چابی */
+        #key {
+            width: 20px;
+            height: 20px;
+            background: gold;
+            position: absolute;
+            top: 200px;
+            left: 100px;
+            border-radius: 3px;
+            box-shadow: 0 0 10px gold;
+        }
+
+        /* مرکزی دروازہ */
+        #door {
+            width: 100px;
+            height: 20px;
+            background: #613b16;
+            position: absolute;
+            top: 0;
+            left: 350px;
+            border: 2px solid #fff;
+            text-align: center;
+            font-weight: bold;
+            font-size: 12px;
+            line-height: 20px;
+        }
+
+        /* یو آئی اور اسکرینز */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .hidden { display: none !important; }
+
+        h1 { color: #ff0000; font-size: 48px; text-shadow: 3px 3px 5px black; }
+        
+        button {
+            background: #b30000;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 20px;
+            cursor: pointer;
+            margin-top: 20px;
+            border-radius: 5px;
+        }
+
+        button:hover { background: #e60000; }
+
+        #status {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            font-size: 18px;
+            color: #ffcc00;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="door">مین گیٹ</div>
+        <div id="key">🔑</div>
+        <div id="player"></div>
+        <div id="granny"></div>
+
+        <div id="status">مشن: چابی ڈھونڈو اور دروازے سے فرار ہو جاؤ!</div>
+
+        <div id="start-screen" class="overlay">
+            <h1>GRANNY</h1>
+            <p>ہلنے کے لیے تیر کے نشانات (Arrow Keys) یا WASD استعمال کریں۔</p>
+            <p>گرینی آپ کو پکڑنے کی کوشش کرے گی!</p>
+            <button onclick="startGame()">کھیل شروع کریں</button>
+        </div>
+
+        <div id="game-over" class="overlay hidden">
+            <h1 style="color: red;">گرینی نے پکڑ لیا!</h1>
+            <p>دن 1 ختم ہوا۔</p>
+            <button onclick="restartGame()">دوبارہ کوشش کریں</button>
+        </div>
+
+        <div id="victory" class="overlay hidden">
+            <h1 style="color: green;">آپ فرار ہو گئے!</h1>
+            <p>آپ نے گرینی کے گھر سے چابی لے کر فرار حاصل کر لیا۔</p>
+            <button onclick="restartGame()">دوبارہ کھیلیں</button>
+        </div>
+    </div>
+
+    <script>
+        const player = document.getElementById('player');
+        const granny = document.getElementById('granny');
+        const key = document.getElementById('key');
+        const statusText = document.getElementById('status');
+        const gameOverScreen = document.getElementById('game-over');
+        const victoryScreen = document.getElementById('victory');
+        const startScreen = document.getElementById('start-screen');
+
+        let playerPos = { x: 380, y: 500 };
+        let grannyPos = { x: 380, y: 100 };
+        let keyPos = { x: 100, y: 200 };
+        
+        let hasKey = false;
+        let isGameRunning = false;
+        let grannySpeed = 1.2; 
+        let playerSpeed = 5;
+
+        // کنٹرولز کو ٹریک کرنے کے لیے
+        const keysPressed = {};
+
+        function startGame() {
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            victoryScreen.classList.add('hidden');
+            
+            // ری سیٹ پوزیشنز
+            playerPos = { x: 380, y: 500 };
+            grannyPos = { x: 380, y: 100 };
+            keyPos.x = Math.random() * 700 + 50;
+            keyPos.y = Math.random() * 400 + 100;
+            
+            key.style.left = keyPos.x + 'px';
+            key.style.top = keyPos.y + 'px';
+            key.classList.remove('hidden');
+
+            hasKey = false;
+            statusText.innerText = "مشن: چابی ڈھونڈو اور دروازے سے فرار ہو جاؤ!";
+            isGameRunning = true;
+
+            gameLoop();
+        }
+
+        function restartGame() {
+            startGame();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            keysPressed[e.key.toLowerCase()] = true;
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keysPressed[e.key.toLowerCase()] = false;
+        });
+
+        function gameLoop() {
+            if (!isGameRunning) return;
+
+            // پلیئر کی موومنٹ
+            if (keysPressed['arrowup'] || keysPressed['w']) if (playerPos.y > 0) playerPos.y -= playerSpeed;
+            if (keysPressed['arrowdown'] || keysPressed['s']) if (playerPos.y < 570) playerPos.y += playerSpeed;
+            if (keysPressed['arrowleft'] || keysPressed['a']) if (playerPos.x > 0) playerPos.x -= playerSpeed;
+            if (keysPressed['arrowright'] || keysPressed['d']) if (playerPos.x < 770) playerPos.x += playerSpeed;
+
+            player.style.left = playerPos.x + 'px';
+            player.style.top = playerPos.y + 'px';
+
+            // گرینی AI (پلیئر کا پیچھا کرنا)
+            if (grannyPos.x < playerPos.x) grannyPos.x += grannySpeed;
+            if (grannyPos.x > playerPos.x) grannyPos.x -= grannySpeed;
+            if (grannyPos.y < playerPos.y) grannyPos.y += grannySpeed;
+            if (grannyPos.y > playerPos.y) grannyPos.y -= grannySpeed;
+
+            granny.style.left = grannyPos.x + 'px';
+            granny.style.top = grannyPos.y + 'px';
+
+            // تصادم (Collisions) چیک کرنا
+
+            // 1. پلیئر نے چابی اٹھا لی
+            if (!hasKey && checkCollision(playerPos, 30, keyPos, 20)) {
+                hasKey = true;
+                key.classList.add('hidden');
+                statusText.innerText = "آپ کو چابی مل گئی! اب دروازے کی طرف بھاگیں!";
+            }
+
+            // 2. گرینی نے پکڑ لیا
+            if (checkCollision(playerPos, 30, grannyPos, 35)) {
+                isGameRunning = false;
+                gameOverScreen.classList.remove('hidden');
+            }
+
+            // 3. دروازے سے فرار
+            if (hasKey && playerPos.y < 30 && playerPos.x > 330 && playerPos.x < 450) {
+                isGameRunning = false;
+                victoryScreen.classList.remove('hidden');
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function checkCollision(pos1, size1, pos2, size2) {
+            return (
+                pos1.x < pos2.x + size2 &&
+                pos1.x + size1 > pos2.x &&
+                pos1.y < pos2.y + size2 &&
+                pos1.y + size1 > pos2.y
+            );
+        }
+    </script>
+</body>
+</html>
+
